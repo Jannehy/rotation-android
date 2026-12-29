@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -136,7 +137,8 @@ private fun SheetFrame(entry: Sheets.Entry, gone: () -> Unit) {
         )
         val shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp)
         Box(
-            Modifier.fillMaxSize().then(if (entry.whole) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp))
+            Modifier.align(Alignment.BottomCenter).then(if (entry.whole) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp).widthIn(max = SheetWidest))
+                .fillMaxSize()
                 .graphicsLayer { translationY = way.value * height }
                 .then(if (entry.whole) Modifier else Modifier.clip(shape)).background(raised.page)
                 // Taps on the sheet do not reach what lies under it.

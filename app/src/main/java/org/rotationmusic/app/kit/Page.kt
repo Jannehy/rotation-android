@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -57,6 +59,15 @@ val LocalKitWords = staticCompositionLocalOf { KitWords("Back", "Close", "Done",
 /** A page's side margins, a card's distance from the next, the bar's height. */
 val PageSide = 16.dp
 val BarHeight = 44.dp
+
+/** On a tablet or a phone held sideways lines and bars do not run on across the whole screen. */
+private val PageWidest = 680.dp
+private val TabBarWidest = 480.dp
+internal val SheetWidest = 640.dp
+
+/** What a page leaves free at each side: [side], more on a wide screen. */
+@Composable
+internal fun wideSide(side: Dp, widest: Dp = PageWidest): Dp = with(LocalDensity.current) { maxOf(side, (LocalWindowInfo.current.containerSize.width.toDp() - widest) / 2) }
 
 /** Where a page's bar begins. */
 @Composable
@@ -119,6 +130,7 @@ fun Page(
     val frost = remember { Frost() }
     val density = LocalDensity.current
     val top = barTop()
+    val margin = wideSide(side)
     val large = with(density) { 40.dp.toPx() }
     val hint = with(density) { 2.dp.toPx() }
     val under by remember(state) { derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > hint } }
@@ -129,7 +141,7 @@ fun Page(
     Box(modifier.fillMaxSize().background(palette.page)) {
         LazyColumn(
             Modifier.fillMaxSize().frostSource(frost).topEdge(top + BarHeight + 10.dp) { edge },
-            state, PaddingValues(start = side, end = side, top = if (onBack != null) top + BarHeight + 2.dp else top, bottom = footRoom()),
+            state, PaddingValues(start = margin, end = margin, top = if (onBack != null) top + BarHeight + 2.dp else top, bottom = footRoom()),
             verticalArrangement = Arrangement.spacedBy(spacing), flingBehavior = rememberAppleFling(), overscrollEffect = pull,
         ) {
             item(key = "page.title", contentType = "title") {
@@ -142,7 +154,7 @@ fun Page(
             content()
         }
         Wheel(pull, top)
-        Box(Modifier.fillMaxWidth().padding(horizontal = PageSide).padding(top = top).height(BarHeight)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = wideSide(PageSide)).padding(top = top).height(BarHeight)) {
             if (onBack != null) BarGroup(listOf(BarButton(Icons.chevronLeft, LocalKitWords.current.back, run = onBack)), frost, Modifier.align(Alignment.CenterStart))
             Text(
                 title, Modifier.align(Alignment.Center).padding(horizontal = 60.dp).graphicsLayer { alpha = small },
@@ -200,8 +212,8 @@ fun Tabs(
                 }
             }
         }
-        if (above != null) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = foot + TabBarHeight + 8.dp).padding(horizontal = 20.8.dp)) { above(frost) }
-        TabBar(tabs, chosen, frost, Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.8.dp).padding(bottom = foot), onChoose)
+        if (above != null) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = foot + TabBarHeight + 8.dp).padding(horizontal = 20.8.dp).widthIn(max = TabBarWidest)) { above(frost) }
+        TabBar(tabs, chosen, frost, Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.8.dp).padding(bottom = foot).widthIn(max = TabBarWidest), onChoose)
     }
 }
 
