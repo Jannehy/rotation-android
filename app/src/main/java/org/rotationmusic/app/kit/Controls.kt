@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -296,6 +297,7 @@ fun TypeField(
     secret: Boolean = false, type: KeyboardType = KeyboardType.Text, action: ImeAction = ImeAction.Default, capitals: Boolean = false,
     lines: Int = 1, enabled: Boolean = true, onAction: (() -> Unit)? = null,
 ) {
+    val keys = LocalSoftwareKeyboardController.current
     val palette = LocalPalette.current
     BasicTextField(
         text, onText, modifier.semantics { if (text.isEmpty()) contentDescription = hint }, enabled = enabled,
@@ -306,7 +308,11 @@ fun TypeField(
             capitalization = if (capitals) KeyboardCapitalization.Sentences else KeyboardCapitalization.None, autoCorrectEnabled = capitals,
             keyboardType = if (secret) KeyboardType.Password else type, imeAction = action,
         ),
-        keyboardActions = if (onAction == null) KeyboardActions.Default else KeyboardActions { onAction() },
+        keyboardActions = if (onAction == null) KeyboardActions.Default else KeyboardActions {
+            // Only "next" keeps the keyboard: there is another field to come.
+            if (action != ImeAction.Next) keys?.hide()
+            onAction()
+        },
         decorationBox = { inner ->
             Box {
                 if (text.isEmpty()) Text(hint, style = style, color = palette.tertiary, maxLines = if (lines == 1) 1 else Int.MAX_VALUE)

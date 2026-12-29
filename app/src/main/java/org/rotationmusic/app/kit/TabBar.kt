@@ -89,14 +89,16 @@ fun TabBar(tabs: List<BarTab>, chosen: String?, frost: Frost?, modifier: Modifie
         val px = { d: Dp -> with(density) { d.toPx() } }
         val width = constraints.maxWidth.toFloat()
         val height = constraints.maxHeight.toFloat()
-        // A tab is as wide as its name and 42.3 dp, at least 82.3; the first and the last stand 4.3 inside the
-        // bar's ends. Together wider than the bar, they overlap: neighbours' middles the mean of their widths apart,
+        // A tab is as wide as its name and 42.3 dp (36 where there are five), at least its share of the bar and
+        // 20.8 dp more; the first and the last stand 4.3 inside the bar's ends. Together wider than the bar, they overlap: neighbours' middles the mean of their widths apart,
         // times what fits.
         val names = remember(tabs, measurer, density) {
             tabs.map { measurer.measure(it.title, style, maxLines = 1).size.width.toFloat() }
         }
         val end = px(4.3.dp)
-        val widths = names.map { maxOf(px(82.3.dp), it + px(42.3.dp)).coerceAtMost(width - 2 * end) }
+        val least = minOf((width + px(20.8.dp)) / tabs.size, px(112.dp))
+        val round = px(if (tabs.size > 4) 36.dp else 42.3.dp)
+        val widths = names.map { maxOf(least, it + round).coerceAtMost(width - 2 * end) }
         val firstAt = end + widths.first() / 2
         val lastAt = width - end - widths.last() / 2
         val steps = widths.zipWithNext { a, b -> (a + b) / 2 }

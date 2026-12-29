@@ -1,5 +1,8 @@
 package org.rotationmusic.app.kit
 
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -138,6 +141,9 @@ fun Page(
     val edge by animateFloatAsState(if (under) 1f else 0f, tween(180), label = "page top")
     val small by animateFloatAsState(if (gone) 1f else 0f, tween(180), label = "small title")
     val pull = rememberPull(refresh)
+    // A finger that moves the page puts the keyboard away, as on the iPhone.
+    val focus = LocalFocusManager.current
+    LaunchedEffect(state) { state.interactionSource.interactions.collect { if (it is DragInteraction.Start) focus.clearFocus() } }
     Box(modifier.fillMaxSize().background(palette.page)) {
         LazyColumn(
             Modifier.fillMaxSize().frostSource(frost).topEdge(top + BarHeight + 10.dp) { edge },
