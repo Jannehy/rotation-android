@@ -17,6 +17,7 @@ import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okhttp3.Call
 import okhttp3.OkHttpClient
+import org.rotationmusic.app.core.AppIcon
 import org.rotationmusic.app.core.Format
 import org.rotationmusic.app.core.Session
 import org.rotationmusic.app.kit.KitHost
@@ -28,7 +29,7 @@ import org.rotationmusic.app.ui.RecordMark
 import org.rotationmusic.app.ui.RotationTheme
 import org.rotationmusic.app.ui.ServerSetupScreen
 
-class MainActivity : ComponentActivity() {
+class RotationActivity : ComponentActivity() {
 
     private lateinit var session: Session
 
@@ -72,5 +73,10 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         session.stale()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) session.settings.icon?.let { AppIcon.wear(this, it) }
     }
 }

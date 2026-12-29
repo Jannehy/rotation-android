@@ -300,6 +300,9 @@ class DemoSource private constructor(private val library: Library) : Source {
             artistTrack = artists.firstOrNull()?.let { artist ->
                 topTracks(plays.filter { it.track.artist == artist.id }, 1).firstOrNull()
             },
+            albumTrack = topAlbums(plays, 1).firstOrNull()?.let { album ->
+                topTracks(plays.filter { it.track.album == album.id }, 1).firstOrNull()
+            },
             genreTrack = topGenres(plays, 1).firstOrNull()?.let { genre ->
                 topTracks(plays.filter { it.track.genre == genre.name }, 1).firstOrNull()
             },

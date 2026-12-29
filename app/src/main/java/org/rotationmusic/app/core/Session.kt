@@ -88,6 +88,7 @@ class Session(context: Context) : ViewModel() {
 
     fun chooseAccent(id: String) {
         prefs.accent = id
+        prefs.icon = id
         accent = id
     }
     val serverAddress: String get() = prefs.serverAddress

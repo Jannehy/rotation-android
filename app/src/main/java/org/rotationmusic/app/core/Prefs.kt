@@ -53,6 +53,11 @@ class Prefs(context: Context) {
         get() = plain.getString("accent", "sunset") ?: "sunset"
         set(value) = plain.edit().putString("accent", value).apply()
 
+    /** The palette the icon on the home screen is to wear; null until someone chooses one, so an update alone moves no icon. */
+    var icon: String?
+        get() = plain.getString("icon", null)
+        set(value) = plain.edit().putString("icon", value).apply()
+
     var storyAllYear: Boolean
         get() = plain.getBoolean("season.always", false)
         set(value) = plain.edit().putBoolean("season.always", value).apply()

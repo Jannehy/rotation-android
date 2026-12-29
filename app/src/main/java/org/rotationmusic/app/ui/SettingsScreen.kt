@@ -72,7 +72,7 @@ fun SettingsScreen(session: Session) {
             }
         }
         item(key = "colour") {
-            Group(stringResource(R.string.settings_colour)) {
+            Group(stringResource(R.string.settings_colour), stringResource(R.string.settings_colour_hint)) {
                 FreeRow {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Wear.entries.forEach { option -> Colour(option, session.accent == option.id) { session.chooseAccent(option.id) } }

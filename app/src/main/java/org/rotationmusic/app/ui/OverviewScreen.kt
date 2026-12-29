@@ -43,6 +43,7 @@ fun OverviewScreen(session: Session) {
             item(key = "waiting") { Waiting(session, answer.asking) }
             return@Page
         }
+        session.trouble?.let { item(key = "offline") { OfflineNote(it) } }
         item(key = "tiles") {
             Tiles(listOf(
                 Triple(Format.number(data.summary.plays), stringResource(R.string.stat_plays), true),

@@ -10,8 +10,8 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
-import org.rotationmusic.app.MainActivity
 import org.rotationmusic.app.R
+import org.rotationmusic.app.RotationActivity
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -70,7 +70,7 @@ object SeasonReminder {
                                     NotificationManager.IMPORTANCE_DEFAULT))
         }
         val open = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java),
+            context, 0, Intent(context, RotationActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val note = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)

@@ -228,6 +228,8 @@ data class Wrapped(
     val previous: PreviousYear? = null,
     /** The song behind the artist card, chosen by the server from ids. */
     @SerialName("artist_track") val artistTrack: TrackEntry? = null,
+    /** Servers before 0.10 do not send one. */
+    @SerialName("album_track") val albumTrack: TrackEntry? = null,
     /** The song behind the genre card. */
     @SerialName("genre_track") val genreTrack: TrackEntry? = null,
     /**

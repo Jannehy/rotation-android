@@ -27,6 +27,8 @@ fun HistoryScreen(session: Session) {
     // The rows of the last card are items of their own, so that only the ones on screen exist.
     Page(stringResource(R.string.nav_history), refresh = { recent.again(); whole.again() }, spacing = 0.dp) {
         val data = whole.value
+        val plays = recent.value?.plays
+        if (data != null || plays != null) session.trouble?.let { item(key = "offline") { Box(Modifier.padding(bottom = 14.dp)) { OfflineNote(it) } } }
         if (data != null) {
             item(key = "heatmap") { RotationCard(stringResource(R.string.card_heatmap), Modifier.padding(bottom = 14.dp)) { Heatmap(data.clock.matrix) } }
             item(key = "streaks") {
@@ -36,7 +38,6 @@ fun HistoryScreen(session: Session) {
                 }
             }
         }
-        val plays = recent.value?.plays
         if (plays == null) {
             if (data == null) item(key = "waiting") { Waiting(session, recent.asking) }
             return@Page

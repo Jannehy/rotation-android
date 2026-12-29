@@ -61,7 +61,7 @@ data class StoryContext(
 )
 
 /**
- * One screen of the story. [music] is set on the four cards that bring a song
+ * One screen of the story. [music] is set on the five cards that bring a song
  * with them; the rest let whatever is playing run on.
  */
 class StoryCard(
@@ -80,6 +80,7 @@ fun storyCards(data: Wrapped): List<StoryCard> {
     val cards = mutableListOf<StoryCard>()
     val artists = data.artists
     val tracks = data.tracks
+    val albums = data.albums
 
     cards += StoryCard(music = openingTrack(data)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally,
@@ -161,6 +162,34 @@ fun storyCards(data: Wrapped): List<StoryCard> {
         }
     }
 
+    val top = albums.firstOrNull()
+    val otherAlbums = albums.map { it.name }.distinct().filter { it != top?.name }
+    if (otherAlbums.size >= 3 && top != null) {
+        val decoys = decoys(otherAlbums, 3)
+        cards += StoryCard(isQuestion = true) { context ->
+            QuizCard(stringResource(R.string.story_quiz_album),
+                     top.name, decoys, numeric = false, context = context)
+        }
+        cards += StoryCard(music = data.albumTrack) { context ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally,
+                   verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Artwork(top.art, top.name, 200.dp, context.session)
+                StoryKicker(stringResource(R.string.story_album_one))
+                StoryTitle(top.name)
+                StorySub(listOfNotNull(top.artist,
+                    "${Format.number(top.plays)} " + stringResource(R.string.unit_plays))
+                    .joinToString(" · "))
+            }
+        }
+    }
+
+    if (albums.isNotEmpty()) {
+        cards += StoryCard { context ->
+            StoryList(stringResource(R.string.card_albums), context.session,
+                albums.take(5).map { StoryRow(it.name, it.artist.orEmpty(), it.art) })
+        }
+    }
+
     val genre = data.genres.firstOrNull()
     if (genre != null || data.clock.peakHour != null) {
         cards += StoryCard(music = data.genreTrack) {
@@ -222,7 +251,7 @@ fun storyCards(data: Wrapped): List<StoryCard> {
 
 /** The opening song: not the winner, and not its artist's either. */
 private fun openingTrack(data: Wrapped): TrackEntry? {
-    val banned = setOfNotNull(data.tracks.firstOrNull()?.id, data.artistTrack?.id)
+    val banned = setOfNotNull(data.tracks.firstOrNull()?.id, data.artistTrack?.id, data.albumTrack?.id)
     return data.tracks.filterNot { it.id in banned }.randomOrNull()
         ?: data.tracks.firstOrNull()
 }

@@ -214,6 +214,13 @@ fun Waiting(session: Session, asking: Boolean) {
     else Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) { Spinner(30.dp) }
 }
 
+/** Over numbers that could not be asked for again: why they are the last ones known. */
+@Composable
+fun OfflineNote(trouble: Int) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Symbol(Icons.cloud, 17.dp, LocalPalette.current.secondary)
+    Note(stringResource(trouble))
+}
+
 /** The whole row answers a touch, and pales a little while it is held. */
 @Composable
 fun Modifier.tapFade(onClick: () -> Unit): Modifier {

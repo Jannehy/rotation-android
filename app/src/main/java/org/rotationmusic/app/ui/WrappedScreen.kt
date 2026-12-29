@@ -38,12 +38,14 @@ fun WrappedScreen(session: Session) {
     val sheets = LocalSheets.current
     val plays = stringResource(R.string.plays_count)
     val data = answer.value
+    val card = remember { ShareCardState(session.settings.cardTheme) }
 
     Page(stringResource(R.string.nav_wrapped), refresh = answer.again, spacing = 16.dp) {
         if (data == null) {
             item(key = "waiting") { Waiting(session, answer.asking) }
             return@Page
         }
+        session.trouble?.let { item(key = "offline") { OfflineNote(it) } }
         item(key = "year") { YearMenu(data) { year = it } }
         if (!data.hasData) {
             item(key = "none") { Note(stringResource(R.string.wrapped_none)) }
@@ -88,7 +90,7 @@ fun WrappedScreen(session: Session) {
         if (data.playlist != null) item(key = "playlist") {
             RotationCard(stringResource(R.string.wrapped_playlist_card)) { WrappedPlaylistButton(data, session) }
         }
-        item(key = "share") { ShareSection(data, session) }
+        item(key = "share") { ShareSection(data, session, card) }
     }
 }
 
@@ -161,35 +163,45 @@ fun cardLabels(year: Int) = CardLabels(
     stringResource(R.string.card_minutes), stringResource(R.string.card_topgenre),
 )
 
+/** The card as drawn, kept by the page: scrolling it off the screen and back does not draw it again. */
+private class ShareCardState(theme: String) {
+    var theme by mutableStateOf(CardTheme.entries.firstOrNull { it.id == theme } ?: CardTheme.SUNSET)
+    var picture by mutableStateOf<Bitmap?>(null)
+    /** What [picture] was drawn from. */
+    var drawnFrom: Any? = null
+}
+
 /** The picture last, with its colours and its button right there. */
 @Composable
-private fun ShareSection(data: Wrapped, session: Session) {
+private fun ShareSection(data: Wrapped, session: Session, card: ShareCardState) {
     val context = LocalContext.current
     val palette = LocalPalette.current
     val scope = rememberCoroutineScope()
     val labels = cardLabels(data.year)
     val name = data.user?.name ?: session.me?.user?.name.orEmpty()
-    var theme by remember { mutableStateOf(CardTheme.entries.firstOrNull { it.id == session.settings.cardTheme } ?: CardTheme.SUNSET) }
-    var card by remember { mutableStateOf<Bitmap?>(null) }
+    val theme = card.theme
 
     // Once per year and colour, not on every redraw. The artwork has to be in
     // hand before drawing: the card is painted in one pass and cannot wait for a download.
     LaunchedEffect(data, theme, session.source) {
+        val from = listOf(data, theme, name, session.source)
+        if (card.drawnFrom == from) return@LaunchedEffect
         val cover = loadArtwork(context, session, data.artists.firstOrNull()?.art)
-        card = withContext(Dispatchers.Default) { renderShareCard(context, data, name, cover, labels, theme) }
+        card.picture = withContext(Dispatchers.Default) { renderShareCard(context, data, name, cover, labels, theme) }
+        card.drawnFrom = from
     }
 
     Card(spacing = 14.dp) {
         Kicker(stringResource(R.string.wrapped_to_share))
         // What you see is what gets shared: the same bitmap.
         Box(Modifier.fillMaxWidth().aspectRatio(1080f / 1920f).clip(RoundedCornerShape(18.dp)).background(palette.fill), contentAlignment = Alignment.Center) {
-            val shown = card
+            val shown = card.picture
             if (shown == null) Spinner(30.dp) else Image(remember(shown) { shown.asImageBitmap() }, null, Modifier.fillMaxSize())
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CardTheme.entries.forEach { option -> Swatch(option, option == theme) { theme = option; session.settings.cardTheme = option.id } }
+            CardTheme.entries.forEach { option -> Swatch(option, option == theme) { card.theme = option; session.settings.cardTheme = option.id } }
             Spacer(Modifier.weight(1f))
-            card?.let { bitmap ->
+            card.picture?.let { bitmap ->
                 val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 Row(
                     Modifier.pressFade(touch, 0.7f).clip(CircleShape).background(palette.accent).tap(touch) { scope.launch { shareBitmap(context, bitmap, data.year) } }

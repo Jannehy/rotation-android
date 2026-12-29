@@ -38,16 +38,19 @@ object Format {
             timestamp * 1000, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
     }
 
+    private val dayShort = DateTimeFormatter.ofPattern("d. MMM")
+    private val dayLong = DateTimeFormatter.ofPattern("EEE, d. MMMM")
+    private val dayAndYear = DateTimeFormatter.ofPattern("d. MMM yyyy")
+
     fun day(iso: String, long: Boolean = false): String = try {
-        val date = LocalDate.parse(iso)
-        date.format(DateTimeFormatter.ofPattern(if (long) "EEE, d. MMMM" else "d. MMM"))
+        LocalDate.parse(iso).format(if (long) dayLong else dayShort)
     } catch (e: Exception) {
         iso
     }
 
     fun date(timestamp: Long): String =
         Instant.ofEpochSecond(timestamp).atZone(ZoneId.systemDefault()).toLocalDate()
-            .format(DateTimeFormatter.ofPattern("d. MMM yyyy"))
+            .format(dayAndYear)
 
     fun hour(hour: Int): String = words.getString(R.string.time_hour, hour)
 

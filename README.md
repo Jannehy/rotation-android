@@ -25,7 +25,8 @@ server — your listening year, from your pocket.
 | **Friends** | Other users of the same Navidrome and the artists you have in common |
 | **Settings** | Server and account, who may find you, the accent colour, and the recap's season options including the December reminder |
 
-English and German, following the device language, with six accent colours.
+English and German, following the device language, with six accent colours – the app icon
+follows the one you choose.
 
 ## What you need
 
