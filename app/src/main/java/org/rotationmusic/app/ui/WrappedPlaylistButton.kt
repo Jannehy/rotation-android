@@ -1,20 +1,7 @@
 package org.rotationmusic.app.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,6 +12,7 @@ import kotlinx.coroutines.launch
 import org.rotationmusic.app.R
 import org.rotationmusic.app.core.Session
 import org.rotationmusic.app.core.Wrapped
+import org.rotationmusic.app.kit.*
 import java.util.Locale
 
 /**
@@ -41,17 +29,12 @@ import java.util.Locale
  * explaining line or the second button, because that card is already full.
  */
 @Composable
-fun WrappedPlaylistButton(
-    data: Wrapped,
-    session: Session,
-    onDark: Boolean = false,
-    modifier: Modifier = Modifier,
-) {
+fun WrappedPlaylistButton(data: Wrapped, session: Session, onDark: Boolean = false, modifier: Modifier = Modifier) {
     val info = data.playlist ?: return
+    val palette = LocalPalette.current
     val scope = rememberCoroutineScope()
     var busy by remember(info.year) { mutableStateOf(false) }
     var failed by remember(info.year) { mutableStateOf(false) }
-    val language = Locale.getDefault().language
 
     // What this run has written outranks what the recap was fetched with.
     val written = session.wrappedPlaylists[info.year] ?: info.takeIf { it.exists }
@@ -61,73 +44,29 @@ fun WrappedPlaylistButton(
             busy = true
             failed = false
             scope.launch {
-                val result = session.perform { session.source!!.wrappedPlaylist(info.year, language) }
+                val result = session.perform { session.source!!.wrappedPlaylist(info.year, Locale.getDefault().language) }
                 busy = false
-                if (result != null && result.ok) {
-                    session.wrappedPlaylists[info.year] = result.playlist
-                } else {
-                    failed = true
-                }
+                if (result != null && result.ok) session.wrappedPlaylists[info.year] = result.playlist else failed = true
             }
         }
         Unit
     }
 
-    val muted = if (onDark) Color.White.copy(alpha = 0.75f)
-                else MaterialTheme.colorScheme.onSurfaceVariant
-
-    Column(
-        modifier,
-        horizontalAlignment = if (onDark) Alignment.CenterHorizontally else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
+    val muted = if (onDark) Color.White.copy(alpha = 0.75f) else palette.secondary
+    val align = if (onDark) TextAlign.Center else TextAlign.Start
+    Column(modifier, horizontalAlignment = if (onDark) Alignment.CenterHorizontally else Alignment.Start, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (written != null && !busy) {
-            Text(
-                stringResource(R.string.wrapped_playlist_done)
-                    .format(written.name, written.tracks),
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = if (onDark) TextAlign.Center else TextAlign.Start,
-                color = muted,
-            )
+            Text(stringResource(R.string.wrapped_playlist_done).format(written.name, written.tracks), style = Type.footnote, color = muted, align = align)
             // Until the year is over the list still grows, so writing it again
             // has a point – but not on the story card.
-            if (!onDark) {
-                TextButton(onClick = write) {
-                    Text(stringResource(R.string.wrapped_playlist_again))
-                }
-            }
+            if (!onDark) TintedButton(stringResource(R.string.wrapped_playlist_again), onClick = write)
         } else {
-            if (!onDark) {
-                Text(
-                    stringResource(R.string.wrapped_playlist_hint)
-                        .format(info.size, info.year),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = muted,
-                )
-            }
-            Button(onClick = write, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                if (busy) {
-                    CircularProgressIndicator(
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(18.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                } else {
-                    // Centred so that a label long enough to wrap – it is on a
-                    // narrow phone – does not sit left under its own first line.
-                    Text(stringResource(R.string.wrapped_playlist_add).format(info.size),
-                         textAlign = TextAlign.Center,
-                         modifier = Modifier.fillMaxWidth())
-                }
-            }
-        }
-        if (failed) {
-            Text(
-                stringResource(R.string.playlist_failed),
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = if (onDark) TextAlign.Center else TextAlign.Start,
-                color = if (onDark) Color.White else MaterialTheme.colorScheme.error,
+            if (!onDark) Text(stringResource(R.string.wrapped_playlist_hint).format(info.size, info.year), style = Type.footnote, color = muted)
+            ProminentButton(
+                stringResource(R.string.wrapped_playlist_add).format(info.size), Modifier.fillMaxWidth(), Icons.playlistAdd, busy = busy,
+                fill = if (onDark) Color.White.copy(alpha = 0.16f) else null, on = if (onDark) Color.White else null, onClick = write,
             )
         }
+        if (failed) Text(stringResource(R.string.playlist_failed), style = Type.footnote, color = if (onDark) Color.White else palette.red, align = align)
     }
 }

@@ -3,7 +3,6 @@ package org.rotationmusic.app.core
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 
@@ -25,13 +24,11 @@ object Snippet {
     suspend fun fetch(context: Context, api: Api, trackId: String,
                       share: Double = 0.32): File? = withContext(Dispatchers.IO) {
         val url = api.streamUrl(trackId) ?: return@withContext null
-        val client = OkHttpClient()
-        val cookie = api.cookieHeader()
+        val client = api.http
 
         fun request(range: String) = Request.Builder()
             .url(url)
             .header("Range", range)
-            .apply { if (cookie.isNotEmpty()) header("Cookie", cookie) }
             .build()
 
         runCatching {

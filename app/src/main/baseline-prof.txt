@@ -1,0 +1,5 @@
+HSPLorg/rotationmusic/app/**->**(**)**
+Lorg/rotationmusic/app/**;
+HSPLcoil3/**->**(**)**
+HSPLokhttp3/**->**(**)**
+HSPLkotlinx/serialization/json/**->**(**)**

@@ -1,27 +1,22 @@
 package org.rotationmusic.app.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import androidx.compose.ui.unit.sp
 import org.rotationmusic.app.R
 import org.rotationmusic.app.core.*
+import org.rotationmusic.app.kit.*
 
 /**
  * What to look at: a track, an artist or an album – and over which period.
@@ -34,255 +29,150 @@ data class DetailTarget(val kind: String, val id: String, val range: String)
 
 /**
  * The sheet every name in a list opens. Inside it names keep working, so an
- * artist leads to a track and a track back to its album; [stack] remembers the
- * way back.
+ * artist leads to a track and a track back to its album.
  */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun DetailSheet(target: DetailTarget, session: Session, onDismiss: () -> Unit) {
-    val stack = remember(target) { mutableStateListOf(target) }
-    val current = stack.last()
-    var data by remember { mutableStateOf<ItemDetail?>(null) }
-    var missing by remember { mutableStateOf(false) }
-
-    LaunchedEffect(current) {
-        data = null
-        missing = false
-        val loaded = session.perform {
-            session.source!!.detail(current.kind, current.id, current.range,
-                session.viewing?.id)
-        }
-        data = loaded
-        missing = loaded == null
+fun Sheets.showDetail(session: Session, target: DetailTarget) = show { close ->
+    val pushed = remember { Pushed<DetailTarget>() }
+    PushStack(pushed, { DetailPage(target, session, doneButton(close), pushed::push) }) { next, back ->
+        DetailPage(next, session, BarButton(Icons.chevronLeft, LocalKitWords.current.back, run = back), pushed::push)
     }
+}
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.background,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 260.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            if (stack.size > 1) {
-                TextButton(onClick = { stack.removeAt(stack.lastIndex) }) {
-                    Text("‹ ${stringResource(R.string.detail_close)}")
+@Composable
+private fun DetailPage(target: DetailTarget, session: Session, left: BarButton, open: (DetailTarget) -> Unit) {
+    val user = session.viewing?.id
+    val answer = rememberAnswer(session, "detail-${session.whose}-${target.kind}-${target.range}-${target.id}", ItemDetail.serializer()) {
+        it.detail(target.kind, target.id, target.range, user)
+    }
+    val data = answer.value
+    SheetPage(data?.displayName.orEmpty(), left, spacing = 18.dp) {
+        when {
+            data != null -> body(data, session, open)
+            answer.asking -> item { Waiting(session, true) }
+            else -> item { Note(stringResource(R.string.detail_missing), Modifier.padding(top = 40.dp)) }
+        }
+    }
+}
+
+private fun LazyListScope.body(data: ItemDetail, session: Session, open: (DetailTarget) -> Unit) {
+    val range = data.range.key
+    item(key = "header") { Header(data, session) }
+    item(key = "tiles") {
+        val tiles = mutableListOf(
+            Triple(Format.number(data.plays), stringResource(R.string.stat_plays), true),
+            Triple(Format.duration(data.seconds), stringResource(R.string.stat_time), false),
+        )
+        if (data.firstPlay > 0) {
+            tiles += Triple(Format.date(data.firstPlay), stringResource(R.string.detail_first), false)
+            tiles += Triple(Format.ago(data.lastPlay), stringResource(R.string.detail_last), false)
+        }
+        if (data.kind == "album" && data.trackTotal > 0) tiles += Triple("${data.tracks}/${data.trackTotal}", stringResource(R.string.detail_heard), false)
+        Tiles(tiles)
+    }
+    if (data.months.isNotEmpty()) item(key = "months") {
+        val months = remember(data.months) { padMonths(data.months, 12) }
+        Section(stringResource(R.string.detail_months) + " · " + stringResource(R.string.range_all)) {
+            Bars(months.map { it.plays }, 70.dp, 3.dp, Accent) { _, plays -> if (plays > 0) 0.85f else 0.2f }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(months.first().month, style = Type.mono.copy(fontSize = Type.tab.fontSize), color = LocalPalette.current.tertiary)
+                Text(months.last().month, style = Type.mono.copy(fontSize = Type.tab.fontSize), color = LocalPalette.current.tertiary)
+            }
+        }
+    }
+    if (data.hours.any { it > 0 }) item(key = "hours") {
+        Section(stringResource(R.string.detail_hours) + " · " + stringResource(R.string.range_all)) {
+            Bars(data.hours, 46.dp, 2.dp, AccentAlt, round = 2.dp) { _, plays -> if (plays > 0) 0.85f else 0.25f }
+            AxisRow(listOf("0", "6", "12", "18"))
+        }
+    }
+    if (data.topTracks.isNotEmpty()) item(key = "tracks") {
+        Section(stringResource(R.string.card_tracks)) {
+            data.topTracks.forEachIndexed { i, track ->
+                TopRow(i + 1, TopItem(track.title, track.artist, track.art, track.plays, share(track.plays, data.topTracks.first().plays)), session) {
+                    open(DetailTarget("track", track.id, range))
                 }
             }
-            val detail = data
-            when {
-                detail != null -> DetailBody(detail, session) { next -> stack.add(next) }
-                missing -> Text(
-                    stringResource(R.string.detail_missing),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                else -> LoadingRow()
+        }
+    }
+    if (data.topAlbums.isNotEmpty()) item(key = "albums") {
+        Section(stringResource(R.string.card_albums)) {
+            data.topAlbums.forEachIndexed { i, album ->
+                TopRow(i + 1, TopItem(album.name, album.artist.orEmpty(), album.art, album.plays, share(album.plays, data.topAlbums.first().plays)), session) {
+                    open(DetailTarget("album", album.id, range))
+                }
             }
         }
     }
 }
 
+/** A card with its name in small capitals. */
 @Composable
-private fun DetailBody(
-    data: ItemDetail,
-    session: Session,
-    onOpen: (DetailTarget) -> Unit,
-) {
-    val range = data.range.key
-    Header(data, session)
-    Tiles(data)
-    if (data.months.isNotEmpty()) {
-        RotationCard(stringResource(R.string.detail_months) + " · " +
-            stringResource(R.string.range_all)) {
-            MonthMini(padMonths(data.months, 12))
-        }
-    }
-    if (data.hours.any { it > 0 }) {
-        RotationCard(stringResource(R.string.detail_hours) + " · " +
-            stringResource(R.string.range_all)) {
-            HourMini(data.hours)
-        }
-    }
-    if (data.topTracks.isNotEmpty()) {
-        TopCard(stringResource(R.string.card_tracks), session,
-            data.topTracks.mapIndexed { index, track ->
-                TopItem(index + 1, track.title, track.artist, track.art, track.plays,
-                    share(track.plays, data.topTracks.first().plays))
-            }) { index -> onOpen(DetailTarget("track", data.topTracks[index].id, range)) }
-    }
-    if (data.topAlbums.isNotEmpty()) {
-        TopCard(stringResource(R.string.card_albums), session,
-            data.topAlbums.mapIndexed { index, album ->
-                TopItem(index + 1, album.name, album.artist.orEmpty(), album.art, album.plays,
-                    share(album.plays, data.topAlbums.first().plays))
-            }) { index -> onOpen(DetailTarget("album", data.topAlbums[index].id, range)) }
-    }
+fun Section(title: String, content: @Composable ColumnScope.() -> Unit) = Card(spacing = 10.dp) {
+    Kicker(title)
+    content()
 }
 
 @Composable
 private fun Header(data: ItemDetail, session: Session) {
-    val preview = remember { TrackPreview() }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    DisposableEffect(data.id) { onDispose { preview.stop() } }
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Box(contentAlignment = Alignment.BottomEnd) {
-            Artwork(data.art, data.displayName, 84.dp, session, round = data.kind == "artist")
-            // A song can be listened to, not only counted. The badge is
-            // always there: on a touch screen nothing reveals itself.
-            if (data.kind == "track") {
-                Box(
-                    Modifier
-                        .offset(x = 5.dp, y = 5.dp)
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(Accent)
-                        .clickable {
-                            if (preview.playing) preview.stop()
-                            else scope.launch {
-                                val api = session.source as? Api ?: return@launch
-                                preview.play(data.id, Snippet.fetch(context, api, data.id, 0.3))
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(if (preview.playing) "❚❚" else "▶",
-                         color = MaterialTheme.colorScheme.onPrimary, fontSize = 12.sp)
-                }
+    val palette = LocalPalette.current
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        // A song can be listened to, not only counted. The badge is always
+        // there: on a touch screen nothing reveals itself.
+        if (data.kind == "track") PlayableCover(data, session)
+        else Artwork(data.art, data.displayName, 84.dp, session, round = data.kind == "artist")
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(data.displayName, style = Type.title3.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), maxLines = 2)
+            if (data.subtitle.isNotEmpty()) Text(data.subtitle, style = Type.footnote, color = palette.secondary, maxLines = 2)
+            if (data.kind == "artist") Text(
+                stringResource(R.string.tracks_count).format(data.tracks) + " · " + stringResource(R.string.albums_count).format(data.albums),
+                style = Type.caption, color = palette.secondary,
+            )
+            Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Badge(periodName(data.range.key), false)
+                if (data.rank > 0) Badge("${stringResource(R.string.detail_rank)} ${data.rank}", true)
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(data.displayName, fontSize = 20.sp, lineHeight = 24.sp,
-                fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (data.subtitle.isNotEmpty()) {
-                Text(data.subtitle, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun PlayableCover(data: ItemDetail, session: Session) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val preview = remember { TrackPreview() }
+    var fetching by remember { mutableStateOf(false) }
+    DisposableEffect(data.id) { onDispose { preview.stop() } }
+    val label = stringResource(R.string.preview_play)
+    Box(
+        Modifier.semantics { contentDescription = label }.tapFade {
+            val api = session.source as? Api
+            if (preview.playing) preview.stop()
+            else if (api != null && !fetching) scope.launch {
+                fetching = true
+                preview.play(data.id, Snippet.fetch(context, api, data.id, 0.3))
+                fetching = false
             }
-            if (data.kind == "artist") {
-                Text(
-                    stringResource(R.string.tracks_count).format(data.tracks) + " · " +
-                        stringResource(R.string.albums_count).format(data.albums),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip(periodName(data.range.key), accent = false)
-                if (data.rank > 0) {
-                    Chip("${stringResource(R.string.detail_rank)} ${data.rank}", accent = true)
-                }
-            }
+        },
+        contentAlignment = Alignment.BottomEnd,
+    ) {
+        Artwork(data.art, data.displayName, 84.dp, session)
+        Box(Modifier.offset(5.dp, 5.dp).size(28.dp).clip(CircleShape).background(Accent), contentAlignment = Alignment.Center) {
+            if (fetching) Spinner(15.dp, OnAccent) else Symbol(if (preview.playing) Icons.pause else Icons.play, 17.dp, OnAccent)
         }
     }
 }
 
 /** "30d" -> "30 days". A plain year is already its own label. */
 @Composable
-private fun periodName(key: String): String =
-    Period.entries.firstOrNull { it.key == key }?.let { stringResource(it.label) } ?: key
+private fun periodName(key: String): String = Period.entries.firstOrNull { it.key == key }?.let { stringResource(it.label) } ?: key
 
 @Composable
-private fun Chip(text: String, accent: Boolean) {
+private fun Badge(text: String, strong: Boolean) {
+    val palette = LocalPalette.current
     Text(
-        text,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Normal,
-        color = if (accent) MaterialTheme.colorScheme.onPrimary
-        else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(if (accent) Accent else MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 10.dp, vertical = 3.dp),
+        text, Modifier.clip(CircleShape).background(if (strong) palette.accent else palette.fill).padding(horizontal = 10.dp, vertical = 3.dp),
+        if (strong) Type.caption.semibold() else Type.caption.medium(), if (strong) palette.onAccent else palette.secondary, maxLines = 1,
     )
-}
-
-@Composable
-private fun Tiles(data: ItemDetail) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile(Format.number(data.plays), stringResource(R.string.stat_plays),
-                accent = true, modifier = Modifier.weight(1f))
-            StatTile(Format.duration(data.seconds), stringResource(R.string.stat_time),
-                modifier = Modifier.weight(1f))
-        }
-        if (data.firstPlay > 0) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile(Format.date(data.firstPlay),
-                    stringResource(R.string.detail_first), modifier = Modifier.weight(1f))
-                StatTile(Format.ago(data.lastPlay).toString(),
-                    stringResource(R.string.detail_last), modifier = Modifier.weight(1f))
-            }
-        }
-        if (data.kind == "album" && data.trackTotal > 0) {
-            StatTile("${data.tracks}/${data.trackTotal}",
-                stringResource(R.string.detail_heard), modifier = Modifier.fillMaxWidth())
-        }
-    }
-}
-
-@Composable
-private fun MonthMini(months: List<MonthPoint>) {
-    val peak = (months.maxOfOrNull { it.plays } ?: 1).coerceAtLeast(1)
-    Row(
-        Modifier.fillMaxWidth().height(70.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        months.forEach { point ->
-            Box(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 3.dp)
-                    .fillMaxHeight(point.plays.toFloat() / peak)
-                    .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                    .background(Accent.copy(alpha = if (point.plays > 0) 0.85f else 0.2f))
-            )
-        }
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(months.firstOrNull()?.month.orEmpty(),
-            style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(months.lastOrNull()?.month.orEmpty(),
-            style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun HourMini(hours: List<Int>) {
-    val peak = (hours.maxOrNull() ?: 1).coerceAtLeast(1)
-    Row(
-        Modifier.fillMaxWidth().height(46.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        hours.forEach { value ->
-            Box(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 2.dp)
-                    .fillMaxHeight(value.toFloat() / peak)
-                    .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
-                    .background(AccentAlt.copy(alpha = if (value > 0) 0.85f else 0.25f))
-            )
-        }
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        listOf(0, 6, 12, 18).forEach {
-            Text("$it", style = MaterialTheme.typography.labelSmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f))
-        }
-    }
 }
 
 /**
@@ -293,15 +183,14 @@ fun padMonths(months: List<MonthPoint>, minimum: Int): List<MonthPoint> {
     if (months.isEmpty()) return emptyList()
     fun parts(key: String): Pair<Int, Int> {
         val pieces = key.split("-")
-        return (pieces.getOrNull(0)?.toIntOrNull() ?: 0) to
-            (pieces.getOrNull(1)?.toIntOrNull() ?: 1)
+        return (pieces.getOrNull(0)?.toIntOrNull() ?: 0) to (pieces.getOrNull(1)?.toIntOrNull() ?: 1)
     }
     fun key(year: Int, month: Int) = "%04d-%02d".format(year, month)
 
     val counts = months.associate { it.month to it.plays }
     var (year, month) = parts(months.first().month)
     val (endYear, endMonth) = parts(months.last().month)
-    val filled = mutableListOf<MonthPoint>()
+    val filled = ArrayDeque<MonthPoint>()
     while (year < endYear || (year == endYear && month <= endMonth)) {
         val name = key(year, month)
         filled.add(MonthPoint(name, counts[name] ?: 0))
@@ -312,7 +201,7 @@ fun padMonths(months: List<MonthPoint>, minimum: Int): List<MonthPoint> {
     while (filled.size < minimum) {
         headMonth -= 1
         if (headMonth < 1) { headMonth = 12; headYear -= 1 }
-        filled.add(0, MonthPoint(key(headYear, headMonth), 0))
+        filled.addFirst(MonthPoint(key(headYear, headMonth), 0))
     }
     return filled
 }

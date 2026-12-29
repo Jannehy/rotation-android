@@ -99,4 +99,4 @@ forever, and there is no way to sign an update without it.
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). Fonts and symbols come from others: see [NOTICE.md](NOTICE.md).

@@ -154,9 +154,8 @@
     <string name="season_notify_body">Your year in music is waiting.</string>
     <string name="settings_colour">Colour</string>
     <string name="settings_season">Show the story on the recap page all year</string>
-    <string name="settings_season_hint">The recap announces itself on the home screen from 1 December to 31 January. This switch is about the button on the recap page.</string>
+    <string name="settings_season_hint">The recap announces itself on the home screen from 1 December to 31 January. The switch above is about the button on the recap page; the reminder arrives on 1 December.</string>
     <string name="settings_notify">Remind me about the recap</string>
-    <string name="settings_notify_hint">A notification on 1 December, once a year.</string>
     <string name="playlist_make">Create a playlist</string>
     <string name="playlist_update">Refresh the playlist</string>
     <string name="playlist_drop">stop maintaining</string>
@@ -165,4 +164,15 @@
     <string name="playlist_failed">The playlist could not be created.</string>
     <string name="preview_play">Play a taste</string>
     <string name="unit_plays">plays</string>
+    <string name="time_days">%1$d d %2$d h</string>
+    <string name="time_hours">%1$d h %2$d min</string>
+    <string name="time_minutes">%1$d min</string>
+    <string name="time_hour">%1$02d:00</string>
+    <string name="time_now">just now</string>
+    <string name="wrapped_to_share">To share</string>
+    <string name="card_season">Recap</string>
+    <string name="back">Back</string>
+    <string name="clear">Clear</string>
+    <string name="friends_more">More</string>
+    <string name="story_sound">Sound</string>
 </resources>

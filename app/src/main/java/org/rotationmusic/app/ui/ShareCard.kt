@@ -10,10 +10,14 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.Typeface
+import androidx.annotation.StringRes
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.rotationmusic.app.R
 import org.rotationmusic.app.core.Format
 import org.rotationmusic.app.core.Wrapped
+import org.rotationmusic.app.kit.paintFace
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -33,17 +37,18 @@ data class CardLabels(
  */
 enum class CardTheme(
     val id: String,
+    @StringRes val title: Int,
     val stops: List<Int>,
     val label: Int,
     val ink: Int,
 ) {
-    SUNSET("sunset", listOf(0xFFFF5A3C.toInt(), 0xFFB3234A.toInt(), 0xFF7C6CFF.toInt()),
+    SUNSET("sunset", R.string.theme_sunset, listOf(0xFFFF5A3C.toInt(), 0xFFB3234A.toInt(), 0xFF7C6CFF.toInt()),
         0xFFFF5A3C.toInt(), 0xFFECEAF2.toInt()),
-    MINT("mint", listOf(0xFF2AD4A4.toInt(), 0xFF0F766E.toInt(), 0xFF123A4F.toInt()),
+    MINT("mint", R.string.theme_mint, listOf(0xFF2AD4A4.toInt(), 0xFF0F766E.toInt(), 0xFF123A4F.toInt()),
         0xFF2AD4A4.toInt(), 0xFFEAF6F2.toInt()),
-    NIGHT("night", listOf(0xFF4353D6.toInt(), 0xFF6C2BD9.toInt(), 0xFF140F2E.toInt()),
+    NIGHT("night", R.string.theme_night, listOf(0xFF4353D6.toInt(), 0xFF6C2BD9.toInt(), 0xFF140F2E.toInt()),
         0xFF8F9BFF.toInt(), 0xFFE8E9F6.toInt()),
-    COAL("coal", listOf(0xFF4A4A58.toInt(), 0xFF23232E.toInt(), 0xFF0A0A0F.toInt()),
+    COAL("coal", R.string.theme_coal, listOf(0xFF4A4A58.toInt(), 0xFF23232E.toInt(), 0xFF0A0A0F.toInt()),
         0xFFFF5A3C.toInt(), 0xFFECEAF2.toInt()),
 }
 
@@ -55,6 +60,7 @@ private const val HEIGHT = 1920
  * interface produce, so a shared card looks the same wherever it came from.
  */
 fun renderShareCard(
+    context: Context,
     data: Wrapped,
     name: String,
     cover: Bitmap?,
@@ -65,8 +71,8 @@ fun renderShareCard(
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    val bold = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-    val regular = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+    val bold = paintFace(context, 700)
+    val regular = paintFace(context, 400)
 
     paint.color = AndroidColor.parseColor("#0A0A0F")
     canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), paint)
@@ -183,11 +189,11 @@ private fun ellipsise(paint: Paint, text: String, maxWidth: Float): String {
 }
 
 /** Hands the picture to whatever the phone offers – messages, files, anything. */
-fun shareBitmap(context: Context, bitmap: Bitmap, year: Int) {
-    val directory = File(context.cacheDir, "shared").apply { mkdirs() }
-    val file = File(directory, "rotation-$year.png")
-    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-
+suspend fun shareBitmap(context: Context, bitmap: Bitmap, year: Int) {
+    val file = withContext(Dispatchers.IO) {
+        val directory = File(context.cacheDir, "shared").apply { mkdirs() }
+        File(directory, "rotation-$year.png").also { file -> file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+    }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.shared", file)
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "image/png"

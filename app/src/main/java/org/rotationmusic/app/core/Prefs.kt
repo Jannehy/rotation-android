@@ -15,7 +15,11 @@ class Prefs(context: Context) {
     private val plain: SharedPreferences =
         context.getSharedPreferences("rotation", Context.MODE_PRIVATE)
 
-    private val secret: SharedPreferences = runCatching {
+    /**
+     * Opened when a password is first asked for: making the key and the store
+     * takes a few hundred milliseconds on some phones, so never on the main thread.
+     */
+    private val secret: SharedPreferences by lazy { runCatching {
         val key = MasterKey.Builder(context)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
             .build()
@@ -28,7 +32,7 @@ class Prefs(context: Context) {
         // A device with a broken keystore should still be usable – it just has
         // to be signed in by hand now and then.
         context.getSharedPreferences("rotation-secret-plain", Context.MODE_PRIVATE)
-    }
+    } }
 
     var serverAddress: String
         get() = plain.getString("server", "") ?: ""
@@ -61,8 +65,18 @@ class Prefs(context: Context) {
         get() = plain.getBoolean("story.muted", false)
         set(value) = plain.edit().putBoolean("story.muted", value).apply()
 
-    fun clearCredentials() {
-        username?.let { secret.edit().remove("password:$it").apply() }
+    var notificationsAsked: Boolean
+        get() = plain.getBoolean("season.asked", false)
+        set(value) = plain.edit().putBoolean("season.asked", value).apply()
+
+    var cardTheme: String
+        get() = plain.getString("cardtheme", "") ?: ""
+        set(value) = plain.edit().putString("cardtheme", value).apply()
+
+    /** Forgets who was signed in at once, and returns the slow half: removing the password. */
+    fun clearCredentials(): () -> Unit {
+        val account = username
         plain.edit().remove("username").apply()
+        return { account?.let { secret.edit().remove("password:$it").apply() } }
     }
 }

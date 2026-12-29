@@ -1,41 +1,50 @@
 package org.rotationmusic.app.ui
 
 import android.graphics.Bitmap
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.rotationmusic.app.R
 import org.rotationmusic.app.core.Format
 import org.rotationmusic.app.core.Session
 import org.rotationmusic.app.core.TrackEntry
 import org.rotationmusic.app.core.Wrapped
+import org.rotationmusic.app.kit.*
 import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+/** The story's heaviest letters. */
+private fun heavy(size: Float) = Type.face(size, size * 1.1f, FontWeight.ExtraBold)
 
 /** What a card needs to know about the year it is part of. */
 data class StoryContext(
@@ -75,11 +84,8 @@ fun storyCards(data: Wrapped): List<StoryCard> {
     cards += StoryCard(music = openingTrack(data)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally,
                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                "${data.year}",
-                fontSize = 88.sp, lineHeight = 92.sp, fontWeight = FontWeight.Black,
-                style = MaterialTheme.typography.displayLarge.copy(
-                    brush = Brush.linearGradient(listOf(Accent, AccentAlt))),
+            androidx.compose.foundation.text.BasicText(
+                "${data.year}", style = heavy(96f).copy(brush = Brush.linearGradient(listOf(Accent, AccentAlt))),
             )
             StoryTitle(stringResource(R.string.story_intro))
             StorySub(stringResource(R.string.story_intro_sub))
@@ -167,8 +173,7 @@ fun storyCards(data: Wrapped): List<StoryCard> {
                 data.clock.peakHour?.let { hour ->
                     Spacer(Modifier.height(10.dp))
                     StoryKicker(stringResource(R.string.story_hour))
-                    Text(Format.hour(hour), fontSize = 56.sp,
-                         fontWeight = FontWeight.Black, color = Color.White)
+                    Text(Format.hour(hour), style = heavy(62f), color = Color.White)
                 }
             }
         }
@@ -201,8 +206,7 @@ fun storyCards(data: Wrapped): List<StoryCard> {
             Column(horizontalAlignment = Alignment.CenterHorizontally,
                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 StoryKicker(stringResource(R.string.story_previous).format(previous.year))
-                Text("${if (delta >= 0) "+" else ""}${Format.number(delta)} %",
-                     fontSize = 56.sp, fontWeight = FontWeight.Black, color = Color.White)
+                Text("${if (delta >= 0) "+" else ""}${Format.number(delta)} %", style = heavy(62f), color = Color.White)
                 StorySub("${Format.number(previous.plays)} → " +
                     "${Format.number(data.summary.plays)} " +
                     stringResource(R.string.unit_plays))
@@ -241,22 +245,13 @@ private fun guesses(real: Int): List<String> =
 /* ── The pieces a card is made of ─────────────────────────────── */
 
 @Composable
-fun StoryTitle(text: String) {
-    Text(text, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Black,
-         color = Color.White, textAlign = TextAlign.Center)
-}
+fun StoryTitle(text: String) = Text(text, style = heavy(34f), color = Color.White, align = TextAlign.Center)
 
 @Composable
-fun StoryKicker(text: String) {
-    Text(text.uppercase(), style = MaterialTheme.typography.labelMedium,
-         fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.7f))
-}
+fun StoryKicker(text: String) = Text(text.uppercase(), style = Type.caption.semibold(), color = Color.White.copy(alpha = 0.7f), align = TextAlign.Center)
 
 @Composable
-fun StorySub(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium,
-         color = Color.White.copy(alpha = 0.78f), textAlign = TextAlign.Center)
-}
+fun StorySub(text: String) = Text(text, style = Type.callout, color = Color.White.copy(alpha = 0.78f), align = TextAlign.Center)
 
 /** A number that arrives rather than appears. */
 @Composable
@@ -272,8 +267,7 @@ fun CountUp(target: Int, grouping: Boolean = true) {
         }
         shown = target
     }
-    Text(if (grouping) Format.number(shown) else "$shown",
-         fontSize = 64.sp, fontWeight = FontWeight.Black, color = Color.White)
+    Text(if (grouping) Format.number(shown) else "$shown", style = heavy(70f).digits(), color = Color.White)
 }
 
 data class StoryRow(val name: String, val meta: String, val art: String?,
@@ -281,23 +275,15 @@ data class StoryRow(val name: String, val meta: String, val art: String?,
 
 @Composable
 fun StoryList(title: String, session: Session, rows: List<StoryRow>) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         StoryKicker(title)
         rows.forEachIndexed { index, row ->
-            Row(verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("${index + 1}", fontFamily = FontFamily.Monospace,
-                     style = MaterialTheme.typography.labelSmall,
-                     color = Color.White.copy(alpha = 0.55f),
-                     modifier = Modifier.width(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("${index + 1}", Modifier.width(18.dp), Type.mono, Color.White.copy(alpha = 0.55f), align = TextAlign.End)
                 Artwork(row.art, row.name, 48.dp, session, round = row.round)
-                Column(Modifier.weight(1f)) {
-                    Text(row.name, color = Color.White, maxLines = 1,
-                         overflow = TextOverflow.Ellipsis,
-                         style = MaterialTheme.typography.bodyLarge)
-                    Text(row.meta, color = Color.White.copy(alpha = 0.65f), maxLines = 1,
-                         overflow = TextOverflow.Ellipsis,
-                         style = MaterialTheme.typography.bodySmall)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(row.name, style = Type.body, color = Color.White, maxLines = 1)
+                    Text(row.meta, style = Type.caption, color = Color.White.copy(alpha = 0.65f), maxLines = 1)
                 }
             }
         }
@@ -306,189 +292,110 @@ fun StoryList(title: String, session: Session, rows: List<StoryRow>) {
 
 @Composable
 private fun FlowRowChips(names: List<String>) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp),
-           horizontalAlignment = Alignment.CenterHorizontally) {
-        names.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { name ->
-                    Text(name, style = MaterialTheme.typography.bodyMedium,
-                         color = Color.White,
-                         modifier = Modifier
-                             .clip(CircleShape)
-                             .background(Color.White.copy(alpha = 0.12f))
-                             .padding(horizontal = 14.dp, vertical = 7.dp))
-                }
-            }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        names.forEach { name ->
+            Text(name, Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 7.dp), Type.subheadline, Color.White, maxLines = 1)
         }
     }
 }
 
 /** A question, and what happens when it is answered. */
 @Composable
-fun QuizCard(question: String, right: String, others: List<String>,
-             numeric: Boolean, context: StoryContext) {
+fun QuizCard(question: String, right: String, others: List<String>, numeric: Boolean, context: StoryContext) {
     val options = remember(question) { (others + right).shuffled() }
     var picked by remember(question) { mutableStateOf<String?>(null) }
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally,
-           verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(question, fontSize = 24.sp, lineHeight = 29.sp,
-             fontWeight = FontWeight.SemiBold, color = Color.White,
-             textAlign = TextAlign.Center)
-
-        val rows = if (numeric) options.chunked(2) else options.map { listOf(it) }
-        rows.forEach { line ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                line.forEach { option ->
-                    val background = when {
-                        picked == null -> Color.White.copy(alpha = 0.1f)
-                        option == right -> Color(0xFF2AD4A4)
-                        option == picked -> Accent.copy(alpha = 0.35f)
-                        else -> Color.White.copy(alpha = 0.1f)
-                    }
-                    Text(
-                        option,
-                        color = if (picked != null && option == right) Color(0xFF06231C)
-                                else Color.White,
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(background)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(question, style = Type.face(26f, 31f, FontWeight.SemiBold), color = Color.White, align = TextAlign.Center)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            (if (numeric) options.chunked(2) else options.map { listOf(it) }).forEach { line ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    line.forEach { option ->
+                        val shape = RoundedCornerShape(14.dp)
+                        val solved = picked != null && option == right
+                        Text(
+                            option,
                             // The whole tile answers, not only the word on it.
-                            .clickable(enabled = picked == null) {
-                                picked = option
-                                context.answer(option == right)
-                            }
-                            .padding(vertical = 15.dp),
-                    )
+                            Modifier.weight(1f).clip(shape)
+                                .background(if (solved) Color(0xFF2AD4A4) else if (option == picked) Accent.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.1f))
+                                .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+                                .tap(picked == null) { picked = option; context.answer(option == right) }
+                                .padding(horizontal = 12.dp, vertical = 15.dp),
+                            Type.body, if (solved) Color(0xFF06231C) else Color.White, maxLines = 1, align = TextAlign.Center,
+                        )
+                    }
                 }
             }
         }
-
-        if (picked != null) {
-            Text(if (picked == right) stringResource(R.string.story_right)
-                 else stringResource(R.string.story_wrong),
-                 style = MaterialTheme.typography.titleMedium, color = Color.White)
-        } else {
-            Text(stringResource(R.string.story_skip),
-                 style = MaterialTheme.typography.bodySmall,
-                 color = Color.White.copy(alpha = 0.55f),
-                 modifier = Modifier.clickable { context.skip() }.padding(6.dp))
-        }
+        if (picked != null) Text(stringResource(if (picked == right) R.string.story_right else R.string.story_wrong), style = Type.headline, color = Color.White)
+        else Text(stringResource(R.string.story_skip), Modifier.tap { context.skip() }.padding(6.dp), Type.footnote, Color.White.copy(alpha = 0.55f))
     }
 }
-
-/**
- * The width the buttons under the picture share.
- *
- * They used to take three quarters of the card, which left a label that needs
- * two lines looking cramped next to the picture above it. The cap keeps a
- * tablet from drawing a button the whole width of the screen.
- */
-private val storyButtonWidth = Modifier.fillMaxWidth().widthIn(max = 420.dp)
 
 /** The last card: the picture, a way to share it, and a way out. */
 @Composable
 fun StoryFinale(data: Wrapped, context: StoryContext) {
     val android = LocalContext.current
+    val scope = rememberCoroutineScope()
     var card by remember { mutableStateOf<Bitmap?>(null) }
-    val labels = CardLabels(
-        kicker = "${stringResource(R.string.wrapped_year)} ${data.year}",
-        topArtists = stringResource(R.string.card_artists),
-        topTracks = stringResource(R.string.card_tracks),
-        minutes = stringResource(R.string.card_minutes),
-        topGenre = stringResource(R.string.card_topgenre),
-    )
+    val labels = cardLabels(data.year)
     val name = data.user?.name ?: context.session.me?.user?.name.orEmpty()
 
     LaunchedEffect(data.year) {
         // The artwork has to be in hand before drawing: the card is painted
         // in one pass and cannot wait for a download.
         val cover = loadArtwork(android, context.session, data.artists.firstOrNull()?.art)
-        card = renderShareCard(data, name, cover, labels)
+        card = withContext(Dispatchers.Default) { renderShareCard(android, data, name, cover, labels) }
     }
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally,
-           verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // The cap keeps a tablet from drawing a button the whole width of the screen.
+    Column(Modifier.widthIn(max = 420.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         StoryKicker(stringResource(R.string.story_end).format(data.year))
-        context.scoreLine?.let { score ->
-            // A headline size here fights the picture below it and breaks
-            // mid-sentence on a narrow screen; this is a caption, not a title.
-            Text(score, fontSize = 19.sp, lineHeight = 24.sp,
-                 fontWeight = FontWeight.SemiBold, color = Color.White,
-                 textAlign = TextAlign.Center)
+        context.scoreLine?.let { Text(it, style = Type.title3, color = Color.White, align = TextAlign.Center) }
+        Box(Modifier.heightIn(max = 360.dp).aspectRatio(1080f / 1920f, matchHeightConstraintsFirst = true).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
+            val shown = card
+            if (shown == null) Spinner(28.dp) else Image(remember(shown) { shown.asImageBitmap() }, null, Modifier.fillMaxSize())
         }
-        card?.let { bitmap ->
-            Image(bitmap.asImageBitmap(), contentDescription = null,
-                  modifier = Modifier
-                      .fillMaxWidth(0.62f)
-                      .clip(RoundedCornerShape(14.dp)))
-            Button(onClick = { shareBitmap(android, bitmap, data.year) },
-                   modifier = storyButtonWidth) {
-                Text(stringResource(R.string.wrapped_share),
-                     textAlign = TextAlign.Center,
-                     modifier = Modifier.fillMaxWidth())
-            }
+        ProminentButton(stringResource(R.string.wrapped_share), Modifier.fillMaxWidth(), Icons.share, enabled = card != null) {
+            card?.let { scope.launch { shareBitmap(android, it, data.year) } }
         }
-        WrappedPlaylistButton(data, context.session, onDark = true,
-                              modifier = storyButtonWidth)
-        Text(stringResource(R.string.story_close),
-             style = MaterialTheme.typography.bodyMedium,
-             color = Color.White.copy(alpha = 0.7f),
-             modifier = Modifier.clickable { context.close() }.padding(8.dp))
+        WrappedPlaylistButton(data, context.session, onDark = true, modifier = Modifier.fillMaxWidth())
+        Text(stringResource(R.string.story_close), Modifier.tap { context.close() }.padding(8.dp), Type.callout, Color.White.copy(alpha = 0.7f))
     }
 }
 
-/** The confetti of a right answer, taken down again after a moment. */
+/** The confetti of a right answer, taken down again after a moment: one drawing with one clock. */
 @Composable
 fun Confetti() {
+    val time = remember { mutableFloatStateOf(0f) }
     var gone by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(3_600); gone = true }
+    LaunchedEffect(Unit) {
+        val start = withFrameMillis { it }
+        while (time.floatValue < 3_600f) time.floatValue = (withFrameMillis { it } - start).toFloat()
+        gone = true
+    }
     if (gone) return
-
     val colours = listOf(Accent, AccentAlt, Color(0xFF2AD4A4), Color(0xFFFFD166), Color.White)
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val height = maxHeight
-        val width = maxWidth
+    Canvas(Modifier.fillMaxSize()) {
         repeat(70) { index ->
-            // Every bit's path comes from its number, not from a fresh roll:
-            // a random value would be drawn again on each redraw.
-            val spread = wobble(index, 0.13f)
-            val spin = 180f + wobble(index, 0.37f) * 440f
-            val span = 1500 + (wobble(index, 0.71f) * 1200).toInt()
-            val fall = remember(index) { Animatable(-0.05f) }
-            LaunchedEffect(index) {
-                delay((index % 12) * 30L)
-                fall.animateTo(1.1f, tween(span, easing = LinearEasing))
+            // Every bit's path comes from its number, not from a fresh roll.
+            val span = 1500f + wobble(index, 0.71f) * 1200f
+            val part = (time.floatValue - (index % 12) * 30f) / span
+            if (part <= 0f || part >= 1f) return@repeat
+            val at = Offset(size.width * wobble(index, 0.13f), size.height * (-0.05f + 1.15f * part))
+            val bit = Size(9.dp.toPx(), 14.dp.toPx())
+            rotate((180f + wobble(index, 0.37f) * 440f) * part, at) {
+                drawRoundRect(colours[index % colours.size], at - Offset(bit.width / 2, bit.height / 2), bit, CornerRadius(2.dp.toPx()))
             }
-            Box(
-                Modifier
-                    .offset(x = width * spread, y = height * fall.value)
-                    .size(9.dp, 14.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(colours[index % colours.size]),
-            )
         }
     }
 }
 
-/** Fetches one piece of artwork as a bitmap, through the same session Coil uses. */
-suspend fun loadArtwork(
-    context: android.content.Context,
-    session: Session,
-    art: String?,
-): Bitmap? {
+/** One piece of artwork as a bitmap to paint with. */
+suspend fun loadArtwork(context: android.content.Context, session: Session, art: String?): Bitmap? {
     val url = session.source?.artworkUrl(art, 600) ?: return null
-    val request = coil.request.ImageRequest.Builder(context)
-        .data(url)
-        .addHeader("Cookie", (session.source as? org.rotationmusic.app.core.Api)
-            ?.cookieHeader().orEmpty())
-        .allowHardware(false)
-        .build()
-    val result = coil.ImageLoader(context).execute(request)
-    return (result.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+    val request = ImageRequest.Builder(context).data(url).allowHardware(false).build()
+    return SingletonImageLoader.get(context).execute(request).image?.toBitmap()
 }
 
 private fun wobble(index: Int, salt: Float): Float {

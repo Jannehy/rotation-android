@@ -21,6 +21,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|keyboard|keyboardHidden|density|fontScale"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Rotation">
             <intent-filter>

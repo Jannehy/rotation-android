@@ -24,7 +24,8 @@ class Api(val base: HttpUrl) : Source {
 
     override val isDemo = false
 
-    private val cookies = mutableMapOf<String, Cookie>()
+    /** Read by the pages and by the image loader, written by the network's threads. */
+    private val cookies = java.util.concurrent.ConcurrentHashMap<String, Cookie>()
 
     private val jar = object : CookieJar {
         override fun saveFromResponse(url: HttpUrl, list: List<Cookie>) {
@@ -58,6 +59,9 @@ class Api(val base: HttpUrl) : Source {
         }
     }
 
+    /** Pictures and snippets come over the same connections and the same session. */
+    val http: OkHttpClient get() = client
+
     // -- plumbing ---------------------------------------------------------
 
     private fun url(vararg segments: String, query: Map<String, String> = emptyMap()): HttpUrl {
@@ -74,7 +78,11 @@ class Api(val base: HttpUrl) : Source {
             throw SourceException.Unreachable(e.message)
         }
         response.use {
-            val body = it.body?.string().orEmpty()
+            val body = try {
+                it.body?.string().orEmpty()
+            } catch (e: IOException) {
+                throw SourceException.Unreachable(e.message)
+            }
             when {
                 it.isSuccessful -> try {
                     json.decodeFromString<T>(body)

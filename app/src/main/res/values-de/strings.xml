@@ -151,9 +151,8 @@
     <string name="season_notify_body">Dein Jahr in Musik wartet auf dich.</string>
     <string name="settings_colour">Farbe</string>
     <string name="settings_season">Story ganzjährig im Rückblick zeigen</string>
-    <string name="settings_season_hint">Auf der Startseite meldet sich der Rückblick vom 1. Dezember bis 31. Januar. Dieser Schalter betrifft nur den Knopf auf der Rückblick-Seite.</string>
+    <string name="settings_season_hint">Auf der Startseite meldet sich der Rückblick vom 1. Dezember bis 31. Januar. Der Schalter oben betrifft nur den Knopf auf der Rückblick-Seite; die Erinnerung kommt am 1. Dezember.</string>
     <string name="settings_notify">An den Rückblick erinnern</string>
-    <string name="settings_notify_hint">Eine Mitteilung am 1. Dezember, einmal im Jahr.</string>
     <string name="playlist_make">Playlist erstellen</string>
     <string name="playlist_update">Playlist aktualisieren</string>
     <string name="playlist_drop">nicht mehr pflegen</string>
@@ -162,4 +161,15 @@
     <string name="playlist_failed">Die Playlist konnte nicht angelegt werden.</string>
     <string name="preview_play">Hörprobe</string>
     <string name="unit_plays">Wiedergaben</string>
+    <string name="time_days">%1$d T %2$d Std</string>
+    <string name="time_hours">%1$d Std %2$d Min</string>
+    <string name="time_minutes">%1$d Min</string>
+    <string name="time_hour">%1$d Uhr</string>
+    <string name="time_now">gerade eben</string>
+    <string name="wrapped_to_share">Zum Teilen</string>
+    <string name="card_season">Rückblick</string>
+    <string name="back">Zurück</string>
+    <string name="clear">Löschen</string>
+    <string name="friends_more">Mehr</string>
+    <string name="story_sound">Ton</string>
 </resources>
